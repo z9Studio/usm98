@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go (fmt, lint, test -race, vuln)
+    # Wails v3 on macOS needs cgo + Cocoa/WebKit for the *_darwin.go natives.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # frontend/dist/client/.gitkeep is tracked, so //go:embed compiles without a frontend build.
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go' | grep -v '^build/'))
+          if [ -n "$unformatted" ]; then echo "Needs gofmt:"; echo "$unformatted"; exit 1; fi
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+      - name: go test -race
+        run: go test -race -count=1 ./internal/... ./cmd/... ./scripts/...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  windows:
+    name: Windows build
+    # Wails v3 on Windows is pure Go (WebView2 via syscalls): catches
+    # platform-specific compile errors in *_windows.go / *_other.go files.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./internal/... ./cmd/... .
+      - run: go test -count=1 ./internal/... ./cmd/... ./scripts/...
+      - run: go build -o bin/app.exe .
+
+  server:
+    name: Headless server (Linux, no cgo)
+    # The VPS binary must build without cgo/WebKit/GTK: a plain Ubuntu runner
+    # with no desktop libraries proves it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test -race -count=1 ./internal/web/... ./internal/headless/... ./cmd/server/...
+      - name: build (static, amd64 + arm64)
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          GOARCH=amd64 go build -trimpath -o bin/server-linux-amd64 ./cmd/server
+          GOARCH=arm64 go build -trimpath -o bin/server-linux-arm64 ./cmd/server
+
+  frontend:
+    name: Frontend (typecheck, test, build, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --prod

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Go Boilerplate
+Comment=Wails 3 + React Router + shadcn desktop boilerplate
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/go-boilerplate %u
+Terminal=false
+Type=Application
+Icon=go-boilerplate
+Categories=Utility;
+StartupWMClass=go-boilerplate
+
+ 

@@ -1,0 +1,9 @@
+# HTTPS in front of the headless server (automatic Let's Encrypt certificates).
+# The server listens on 127.0.0.1:8088 with APP_PUBLIC_HOST=app.example.com.
+app.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8088 {
+		# Server-Sent Events (/api/events): stream immediately.
+		flush_interval -1
+	}
+}

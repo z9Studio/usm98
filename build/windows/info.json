@@ -1,0 +1,15 @@
+{
+	"fixed": {
+		"file_version": "0.2.0"
+	},
+	"info": {
+		"0409": {
+			"ProductVersion": "0.2.0",
+			"CompanyName": "Luvia",
+			"FileDescription": "Wails 3 + React Router + shadcn desktop boilerplate",
+			"LegalCopyright": "(c) 2026, Luvia",
+			"ProductName": "Go Boilerplate",
+			"Comments": "Go Boilerplate"
+		}
+	}
+}

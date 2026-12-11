@@ -1,0 +1,9 @@
+.git
+.task
+bin
+build/bin
+frontend/node_modules
+frontend/dist
+frontend/.react-router
+frontend/coverage
+**/.DS_Store
